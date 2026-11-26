@@ -18,13 +18,13 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface 
  */
 final readonly class SecurityAuthorizationChecker implements AuthorizationCheckerInterface
 {
-    public function __construct(private ?SecurityAuthorizationCheckerInterface $authorizationChecker = null)
+    public function __construct(private SecurityAuthorizationCheckerInterface|null $authorizationChecker = null)
     {
     }
 
     public function isGranted(string $permission, IdentityInterface $identity, MethodDescriptor $method, Context $context): bool
     {
-        if (null === $this->authorizationChecker || !$identity instanceof SecurityIdentity) {
+        if ($this->authorizationChecker === null || ! $identity instanceof SecurityIdentity) {
             // No security component, or an identity which did not come from it: all there is to go by is the identity itself.
             return new IdentityAuthorizationChecker()->isGranted($permission, $identity, $method, $context);
         }

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Kraz\JsonRpcServerBundle\Security;
 
+use SensitiveParameter;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+
+use function hash_equals;
 
 /**
  * Token handler of the "access_token" authenticator for the static API keys
@@ -26,24 +29,25 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
  */
 final readonly class ApiKeyHandler implements AccessTokenHandlerInterface
 {
-    /**
-     * @param array<string, array{key: string, roles?: list<string>}> $keys indexed by user identifier
-     */
+    /** @param array<string, array{key: string, roles?: list<string>}> $keys indexed by user identifier */
     public function __construct(private array $keys)
     {
     }
 
-    public function getUserBadgeFrom(#[\SensitiveParameter] string $accessToken): UserBadge
+    public function getUserBadgeFrom(#[SensitiveParameter]
+    string $accessToken,): UserBadge
     {
         $found = null;
         // No early exit: every key is compared, in constant time.
         foreach ($this->keys as $identifier => $client) {
-            if (hash_equals($client['key'], $accessToken)) {
-                $found = (string) $identifier;
+            if (! hash_equals($client['key'], $accessToken)) {
+                continue;
             }
+
+            $found = (string) $identifier;
         }
 
-        if (null === $found) {
+        if ($found === null) {
             throw new BadCredentialsException('Invalid API key.');
         }
 

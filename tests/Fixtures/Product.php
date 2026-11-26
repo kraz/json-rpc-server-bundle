@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kraz\JsonRpcServerBundle\Tests\Fixtures;
 
+use DateTimeImmutable;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class Product
@@ -13,7 +14,7 @@ final readonly class Product
         public string $name,
         #[Assert\Positive]
         public float $price,
-        public ?\DateTimeImmutable $availableFrom = null,
+        public DateTimeImmutable|null $availableFrom = null,
     ) {
     }
 }

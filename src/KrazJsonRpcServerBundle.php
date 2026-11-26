@@ -38,17 +38,22 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface;
 
+use function array_filter;
+use function array_keys;
+use function interface_exists;
+use function preg_match;
+
 /**
  * Integrates kraz/json-rpc-server into Symfony: any number of named servers,
  * each one an HTTP endpoint of the application.
  */
 final class KrazJsonRpcServerBundle extends AbstractBundle
 {
-    public const string TAG_SERVICE = 'kraz_json_rpc_server.service';
-    public const string TAG_MIDDLEWARE = 'kraz_json_rpc_server.middleware';
+    public const string TAG_SERVICE             = 'kraz_json_rpc_server.service';
+    public const string TAG_MIDDLEWARE          = 'kraz_json_rpc_server.middleware';
     public const string TAG_EXCEPTION_CONVERTER = 'kraz_json_rpc_server.exception_converter';
-    public const string ROUTE_TYPE = 'kraz_json_rpc_server';
-    public const string ROUTE_SERVER_ATTRIBUTE = '_json_rpc_server';
+    public const string ROUTE_TYPE              = 'kraz_json_rpc_server';
+    public const string ROUTE_SERVER_ATTRIBUTE  = '_json_rpc_server';
 
     public function build(ContainerBuilder $container): void
     {
@@ -101,7 +106,7 @@ final class KrazJsonRpcServerBundle extends AbstractBundle
                     ->info('The JSON-RPC servers of the application. A server named "default" is created when there is none.')
                     ->useAttributeAsKey('name')
                     ->validate()
-                        ->ifTrue(static fn (array $servers): bool => [] !== array_filter(array_keys($servers), static fn (string|int $name): bool => 1 !== preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', (string) $name)))
+                        ->ifTrue(static fn (array $servers): bool => array_filter(array_keys($servers), static fn (string|int $name): bool => preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', (string) $name) !== 1) !== [])
                         ->thenInvalid('The name of a server may consist of letters, digits and underscores only, and cannot begin with a digit.')
                     ->end()
                     ->arrayPrototype()
@@ -135,13 +140,10 @@ final class KrazJsonRpcServerBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
-            ->end()
-        ;
+            ->end();
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
+    /** @param array<mixed> $config */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->registerAttributeForAutoconfiguration(JsonRpcService::class, static function (ChildDefinition $definition): void {
@@ -164,8 +166,8 @@ final class KrazJsonRpcServerBundle extends AbstractBundle
         $builder->register('kraz_json_rpc_server.value_converter', ObjectValueConverter::class)
             ->setArguments([
                 new Reference('kraz_json_rpc_server.value_converter.native'),
-                'serializer' === $config['object_mapping'] ? new Reference('serializer') : null,
-                $config['validation'] ? new Reference('validator', ContainerInterface::NULL_ON_INVALID_REFERENCE) : null,
+                $config['object_mapping'] === 'serializer' ? new Reference('serializer') : null,
+                $config['validation'] === true ? new Reference('validator', ContainerInterface::NULL_ON_INVALID_REFERENCE) : null,
             ]);
         $builder->register('kraz_json_rpc_server.argument_resolver', ArgumentResolver::class)
             ->setArguments([new Reference('kraz_json_rpc_server.value_converter')]);
@@ -180,32 +182,40 @@ final class KrazJsonRpcServerBundle extends AbstractBundle
         }
 
         $servers = $config['servers'];
-        if ([] === $servers) {
+        if ($servers === []) {
             $servers['default'] = [
-                'path' => '/json-rpc', 'host' => null, 'description' => null, 'debug' => null, 'max_batch_size' => 100,
-                'max_body_size' => 1_048_576, 'default_access' => 'authenticated', 'smd' => true, 'rate_limiter' => null, 'cache_pool' => 'cache.system',
+                'path' => '/json-rpc',
+                'host' => null,
+                'description' => null,
+                'debug' => null,
+                'max_batch_size' => 100,
+                'max_body_size' => 1_048_576,
+                'default_access' => 'authenticated',
+                'smd' => true,
+                'rate_limiter' => null,
+                'cache_pool' => 'cache.system',
             ];
         }
 
         $kernelDebug = (bool) $builder->getParameter('kernel.debug');
-        $locator = [];
-        $endpoints = [];
+        $locator     = [];
+        $endpoints   = [];
         foreach ($servers as $name => $server) {
             $name = (string) $name;
 
-            $builder->register($registryId = 'kraz_json_rpc_server.registry.'.$name, ContainerMethodRegistry::class)
+            $builder->register($registryId = 'kraz_json_rpc_server.registry.' . $name, ContainerMethodRegistry::class)
                 ->setArguments([
                     null, // the locator of the method services, see RegisterMethodsPass
                     [],   // the method map, see RegisterMethodsPass
                     new Reference('kraz_json_rpc_server.method_describer'),
-                    $kernelDebug || null === $server['cache_pool'] ? null : new Reference($server['cache_pool']),
-                    'kraz_json_rpc_server.'.$name.'.',
+                    $kernelDebug || $server['cache_pool'] === null ? null : new Reference($server['cache_pool']),
+                    'kraz_json_rpc_server.' . $name . '.',
                 ]);
 
             $rateLimiter = null;
-            if (null !== $server['rate_limiter']) {
-                $builder->register($limiterId = 'kraz_json_rpc_server.rate_limiter.'.$name, SymfonyRateLimiter::class)
-                    ->setArguments([new Reference('limiter.'.$server['rate_limiter'])]);
+            if ($server['rate_limiter'] !== null) {
+                $builder->register($limiterId = 'kraz_json_rpc_server.rate_limiter.' . $name, SymfonyRateLimiter::class)
+                    ->setArguments([new Reference('limiter.' . $server['rate_limiter'])]);
                 $rateLimiter = new Reference($limiterId);
             }
 
@@ -218,7 +228,7 @@ final class KrazJsonRpcServerBundle extends AbstractBundle
                 new Definition(AccessPolicy::class)->setFactory([AccessPolicy::class, $server['default_access']]),
             ]);
 
-            $builder->register($serverId = 'kraz_json_rpc_server.server.'.$name, Server::class)
+            $builder->register($serverId = 'kraz_json_rpc_server.server.' . $name, Server::class)
                 ->setArguments([
                     new Reference($registryId),
                     $options,
@@ -233,8 +243,8 @@ final class KrazJsonRpcServerBundle extends AbstractBundle
                 ])
                 ->addTag('monolog.logger', ['channel' => 'json_rpc']);
 
-            $builder->registerAliasForArgument($serverId, Server::class, $name.'.server');
-            $locator[$name] = new Reference($serverId);
+            $builder->registerAliasForArgument($serverId, Server::class, $name . '.server');
+            $locator[$name]   = new Reference($serverId);
             $endpoints[$name] = [
                 'path' => $server['path'],
                 'host' => $server['host'],

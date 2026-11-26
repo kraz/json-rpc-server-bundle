@@ -16,15 +16,15 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
  */
 final readonly class SecurityAuthenticator implements AuthenticatorInterface
 {
-    public function __construct(private ?TokenStorageInterface $tokenStorage = null)
+    public function __construct(private TokenStorageInterface|null $tokenStorage = null)
     {
     }
 
-    public function authenticate(Context $context): ?IdentityInterface
+    public function authenticate(Context $context): IdentityInterface|null
     {
         $token = $this->tokenStorage?->getToken();
-        $user = $token?->getUser();
+        $user  = $token?->getUser();
 
-        return null === $token || null === $user ? null : new SecurityIdentity($user, $token);
+        return $token === null || $user === null ? null : new SecurityIdentity($user, $token);
     }
 }

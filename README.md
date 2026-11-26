@@ -1,5 +1,7 @@
 # JSON-RPC 2.0 Server Bundle
 
+[![CI](https://github.com/kraz/json-rpc-server-bundle/actions/workflows/ci.yml/badge.svg)](https://github.com/kraz/json-rpc-server-bundle/actions/workflows/ci.yml)
+
 Symfony integration of [kraz/json-rpc-server](https://packagist.org/packages/kraz/json-rpc-server): JSON-RPC 2.0 endpoints
 for a Symfony 8 application.
 

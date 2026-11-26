@@ -15,6 +15,6 @@ final class AdminService
     #[JsonRpcMethod]
     public function purge(string $what = 'cache'): string
     {
-        return 'purged '.$what;
+        return 'purged ' . $what;
     }
 }

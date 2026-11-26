@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Kraz\JsonRpcServerBundle\Tests\Fixtures;
 
+use DomainException;
 use Kraz\JsonRpcServer\Attribute\JsonRpcMethod;
 use Kraz\JsonRpcServer\Attribute\JsonRpcService;
 use Kraz\JsonRpcServer\Attribute\PublicAccess;
 use Kraz\JsonRpcServer\Attribute\RequiresPermission;
 use Kraz\JsonRpcServer\Context;
 use Kraz\JsonRpcServerBundle\Security\SecurityIdentity;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+
+use function assert;
 
 #[JsonRpcService('catalog', servers: ['default', 'limited'])]
 final class CatalogService
@@ -36,21 +40,17 @@ final class CatalogService
         return 'pong';
     }
 
-    /**
-     * @return array<string, mixed>
-     */
+    /** @return array<string, mixed> */
     #[JsonRpcMethod]
     public function whoami(SecurityIdentity $identity, Context $context): array
     {
         $request = $context->getAttribute(Context::ATTRIBUTE_HTTP_REQUEST);
-        \assert($request instanceof Request);
+        assert($request instanceof Request);
 
         return ['user' => $identity->getUser()->getUserIdentifier(), 'roles' => $identity->getPermissions(), 'path' => $request->getPathInfo()];
     }
 
-    /**
-     * @param Product $product the product to add
-     */
+    /** @param Product $product the product to add */
     #[JsonRpcMethod]
     #[RequiresPermission('ROLE_ADMIN')]
     public function add(Product $product): Product
@@ -73,12 +73,12 @@ final class CatalogService
     #[JsonRpcMethod]
     public function broken(): never
     {
-        throw new \DomainException('Out of stock');
+        throw new DomainException('Out of stock');
     }
 
     #[JsonRpcMethod]
     public function crash(): never
     {
-        throw new \RuntimeException('The database password is hunter2');
+        throw new RuntimeException('The database password is hunter2');
     }
 }

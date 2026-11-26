@@ -21,23 +21,21 @@ use Symfony\Component\Routing\RouteCollection;
  */
 final class JsonRpcRouteLoader extends Loader
 {
-    /**
-     * @param array<string, array{path: ?string, host: ?string, smd: bool, max_body_size: int}> $endpoints
-     */
+    /** @param array<string, array{path: ?string, host: ?string, smd: bool, max_body_size: int}> $endpoints */
     public function __construct(private readonly array $endpoints)
     {
         parent::__construct();
     }
 
-    public function load(mixed $resource, ?string $type = null): RouteCollection
+    public function load(mixed $resource, string|null $type = null): RouteCollection
     {
         $routes = new RouteCollection();
         foreach ($this->endpoints as $name => $endpoint) {
-            if (null === $endpoint['path']) {
+            if ($endpoint['path'] === null) {
                 continue;
             }
 
-            $routes->add('kraz_json_rpc_server.'.$name, new Route(
+            $routes->add('kraz_json_rpc_server.' . $name, new Route(
                 $endpoint['path'],
                 [
                     '_controller' => 'kraz_json_rpc_server.controller',
@@ -52,8 +50,8 @@ final class JsonRpcRouteLoader extends Loader
         return $routes;
     }
 
-    public function supports(mixed $resource, ?string $type = null): bool
+    public function supports(mixed $resource, string|null $type = null): bool
     {
-        return KrazJsonRpcServerBundle::ROUTE_TYPE === $type;
+        return $type === KrazJsonRpcServerBundle::ROUTE_TYPE;
     }
 }

@@ -15,6 +15,7 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException as SecurityA
 use Symfony\Component\Security\Core\Exception\AuthenticationException as SecurityAuthenticationException;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
+use Throwable;
 
 /**
  * Gives the exceptions of the Symfony components a method is likely to throw
@@ -22,7 +23,7 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
  */
 final class SymfonyExceptionConverter implements ExceptionConverterInterface
 {
-    public function convert(\Throwable $exception, Request $request, Context $context): ?JsonRpcException
+    public function convert(Throwable $exception, Request $request, Context $context): JsonRpcException|null
     {
         return match (true) {
             $exception instanceof SecurityAccessDeniedException => new AccessDeniedException(previous: $exception),
@@ -32,16 +33,14 @@ final class SymfonyExceptionConverter implements ExceptionConverterInterface
         };
     }
 
-    /**
-     * @return list<array{path: string, message: string}>
-     */
+    /** @return list<array{path: string, message: string}> */
     public static function describeViolations(ConstraintViolationListInterface $violations, string $prefix = ''): array
     {
         $described = [];
         foreach ($violations as $violation) {
-            $path = $violation->getPropertyPath();
+            $path        = $violation->getPropertyPath();
             $described[] = [
-                'path' => '' === $prefix ? $path : ('' === $path ? $prefix : $prefix.'.'.$path),
+                'path' => $prefix === '' ? $path : ($path === '' ? $prefix : $prefix . '.' . $path),
                 'message' => (string) $violation->getMessage(),
             ];
         }

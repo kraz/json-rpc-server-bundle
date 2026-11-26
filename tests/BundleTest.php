@@ -16,11 +16,22 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+
+use function array_fill;
+use function array_keys;
+use function implode;
+use function json_decode;
+use function restore_exception_handler;
+use function sprintf;
+use function sys_get_temp_dir;
+
+use const JSON_THROW_ON_ERROR;
 
 final class BundleTest extends TestCase
 {
@@ -29,7 +40,7 @@ final class BundleTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        new Filesystem()->remove(sys_get_temp_dir().'/kraz_json_rpc_server_bundle');
+        new Filesystem()->remove(sys_get_temp_dir() . '/kraz_json_rpc_server_bundle');
     }
 
     protected function tearDown(): void
@@ -37,6 +48,7 @@ final class BundleTest extends TestCase
         foreach ($this->kernels as $kernel) {
             $kernel->shutdown();
         }
+
         $this->kernels = [];
         restore_exception_handler();
     }
@@ -53,12 +65,12 @@ final class BundleTest extends TestCase
 
     public function testNotificationsAreAnsweredWithNoContent(): void
     {
-        $kernel = $this->kernel();
+        $kernel   = $this->kernel();
         $response = $this->post('/rpc', '{"jsonrpc": "2.0", "method": "catalog.touch", "params": ["this"]}', 'reader-key', $kernel);
 
         self::assertSame(204, $response->getStatusCode());
         self::assertSame('', $response->getContent());
-        self::assertSame(['this'], $kernel->getContainer()->get(CatalogService::class)->notifications);
+        self::assertSame(['this'], $this->service($kernel, CatalogService::class)->notifications);
     }
 
     public function testTheFirewallAuthenticatesAndTheServerAuthorizes(): void
@@ -141,23 +153,23 @@ final class BundleTest extends TestCase
 
     public function testObjectParametersCanBeMappedByTheSerializer(): void
     {
-        $kernel = $this->kernel(['object_mapping' => 'serializer']);
+        $kernel  = $this->kernel(['object_mapping' => 'serializer']);
         $payload = '{"jsonrpc": "2.0", "method": "catalog.add", "params": [%s], "id": 1}';
 
-        $response = $this->post('/rpc', \sprintf($payload, '{"name": "Lamp", "price": 5.5, "availableFrom": "2026-12-01T00:00:00+00:00"}'), 'admin-key', $kernel);
+        $response = $this->post('/rpc', sprintf($payload, '{"name": "Lamp", "price": 5.5, "availableFrom": "2026-12-01T00:00:00+00:00"}'), 'admin-key', $kernel);
         self::assertSame(['name' => 'Lamp', 'price' => 5.5, 'availableFrom' => '2026-12-01T00:00:00+00:00'], $this->decode($response)['result']);
 
-        $error = $this->decode($this->post('/rpc', \sprintf($payload, '{"name": ["not", "a", "string"], "price": 5.5}'), 'admin-key', $kernel))['error'];
+        $error = $this->decode($this->post('/rpc', sprintf($payload, '{"name": ["not", "a", "string"], "price": 5.5}'), 'admin-key', $kernel))['error'];
         self::assertSame(-32602, $error['code']);
         self::assertStringStartsWith('Invalid params: "product" cannot be mapped', $error['message']);
 
-        $error = $this->decode($this->post('/rpc', \sprintf($payload, '{"name": "Lamp", "price": -5.5}'), 'admin-key', $kernel))['error'];
+        $error = $this->decode($this->post('/rpc', sprintf($payload, '{"name": "Lamp", "price": -5.5}'), 'admin-key', $kernel))['error'];
         self::assertSame([['path' => 'product.price', 'message' => 'This value should be positive.']], $error['data']['violations']);
     }
 
     public function testExceptionsAreConvertedAndInternalsStayHidden(): void
     {
-        $call = static fn (string $method): string => \sprintf('{"jsonrpc": "2.0", "method": "catalog.%s", "id": 1}', $method);
+        $call = static fn (string $method): string => sprintf('{"jsonrpc": "2.0", "method": "catalog.%s", "id": 1}', $method);
 
         // An exception of the security component.
         self::assertSame(['code' => -32003, 'message' => 'Access denied'], $this->decode($this->post('/rpc', $call('guarded'), 'reader-key'))['error']);
@@ -181,16 +193,16 @@ final class BundleTest extends TestCase
         self::assertSame(-32601, $this->decode($this->post('/admin/rpc', '{"jsonrpc": "2.0", "method": "catalog.ping", "id": 1}', 'admin-key'))['error']['code']);
 
         // max_batch_size: 2 and max_body_size: 300 on the admin server.
-        $response = $this->post('/admin/rpc', "[$purge,$purge,$purge]", 'admin-key');
+        $response = $this->post('/admin/rpc', '[' . $purge . ',' . $purge . ',' . $purge . ']', 'admin-key');
         self::assertSame(['maxBatchSize' => 2], $this->decode($response)['error']['data']);
-        $response = $this->post('/admin/rpc', '['.implode(',', array_fill(0, 10, $purge)).']', 'admin-key');
+        $response = $this->post('/admin/rpc', '[' . implode(',', array_fill(0, 10, $purge)) . ']', 'admin-key');
         self::assertSame(413, $response->getStatusCode());
     }
 
     public function testServiceMappingDescription(): void
     {
         $response = $this->request('GET', '/rpc?smd');
-        $smd = $this->decode($response);
+        $smd      = $this->decode($response);
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('JSON-RPC-2.0', $smd['envelope']);
@@ -207,16 +219,18 @@ final class BundleTest extends TestCase
 
         $admin = $this->decode($this->request('GET', '/rpc?smd', key: 'admin-key'))['services'];
         self::assertSame(
-            [[
-                'name' => 'product',
-                'type' => 'object',
-                'properties' => [
-                    'name' => ['type' => 'string'],
-                    'price' => ['type' => 'number'],
-                    'availableFrom' => ['type' => ['string', 'null'], 'format' => 'date-time', 'optional' => true],
+            [
+                [
+                    'name' => 'product',
+                    'type' => 'object',
+                    'properties' => [
+                        'name' => ['type' => 'string'],
+                        'price' => ['type' => 'number'],
+                        'availableFrom' => ['type' => ['string', 'null'], 'format' => 'date-time', 'optional' => true],
+                    ],
+                    'description' => 'the product to add',
                 ],
-                'description' => 'the product to add',
-            ]],
+            ],
             $admin['catalog.add']['parameters'],
         );
     }
@@ -233,15 +247,15 @@ final class BundleTest extends TestCase
     public function testRateLimiter(): void
     {
         $kernel = $this->kernel();
-        $ping = '{"jsonrpc": "2.0", "method": "catalog.ping", "id": 1}';
+        $ping   = '{"jsonrpc": "2.0", "method": "catalog.ping", "id": 1}';
 
-        $response = $this->post('/limited/rpc', "[$ping,$ping]", kernel: $kernel);
+        $response = $this->post('/limited/rpc', '[' . $ping . ',' . $ping . ']', kernel: $kernel);
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('3', $response->headers->get('X-RateLimit-Limit'));
         self::assertSame('1', $response->headers->get('X-RateLimit-Remaining'));
 
         // Two more calls do not fit in what is left of the budget of three.
-        $response = $this->post('/limited/rpc', "[$ping,$ping]", kernel: $kernel);
+        $response = $this->post('/limited/rpc', '[' . $ping . ',' . $ping . ']', kernel: $kernel);
         self::assertSame(429, $response->getStatusCode());
         self::assertGreaterThan(0, (int) $response->headers->get('Retry-After'));
         self::assertSame(-32029, $this->decode($response)[0]['error']['code']);
@@ -252,7 +266,7 @@ final class BundleTest extends TestCase
         self::assertSame(429, $this->post('/limited/rpc', $ping, kernel: $kernel)->getStatusCode());
 
         // A batch larger than the whole budget can never pass.
-        self::assertSame(429, $this->post('/limited/rpc', "[$ping,$ping,$ping,$ping]", 'admin-key', $kernel)->getStatusCode());
+        self::assertSame(429, $this->post('/limited/rpc', '[' . $ping . ',' . $ping . ',' . $ping . ',' . $ping . ']', 'admin-key', $kernel)->getStatusCode());
     }
 
     public function testMiddlewareIsAutoconfiguredForEveryServer(): void
@@ -261,13 +275,13 @@ final class BundleTest extends TestCase
         $this->post('/rpc', '{"jsonrpc": "2.0", "method": "catalog.ping", "id": 1}', kernel: $kernel);
         $this->post('/admin/rpc', '{"jsonrpc": "2.0", "method": "admin.purge", "id": 1}', 'admin-key', $kernel);
 
-        self::assertSame(['anonymous catalog.ping', 'admin admin.purge'], $kernel->getContainer()->get(AuditMiddleware::class)->calls);
+        self::assertSame(['anonymous catalog.ping', 'admin admin.purge'], $this->service($kernel, AuditMiddleware::class)->calls);
     }
 
     public function testMethodServicesAreLazy(): void
     {
         CatalogService::$instances = 0;
-        $kernel = $this->kernel();
+        $kernel                    = $this->kernel();
 
         $this->request('GET', '/rpc?smd', key: 'admin-key', kernel: $kernel);
         $this->post('/admin/rpc', '{"jsonrpc": "2.0", "method": "admin.purge", "id": 1}', 'admin-key', $kernel);
@@ -281,12 +295,11 @@ final class BundleTest extends TestCase
     {
         $kernel = $this->kernel();
         $kernel->boot();
-        $registry = $kernel->getContainer()->get('test.service_container')->get(ServerRegistry::class);
+        $registry = $this->service($kernel, ServerRegistry::class);
 
-        self::assertInstanceOf(ServerRegistry::class, $registry);
         self::assertSame(['default', 'admin', 'limited'], $registry->getNames());
         self::assertSame('admin', $registry->get('admin')->getName());
-        self::assertSame($registry->get('default'), $kernel->getContainer()->get('test.service_container')->get(Server::class));
+        self::assertSame($registry->get('default'), $this->service($kernel, Server::class));
 
         // Usable without HTTP at all.
         self::assertSame('{"jsonrpc":"2.0","result":"pong","id":1}', $registry->get('default')->handle('{"jsonrpc": "2.0", "method": "catalog.ping", "id": 1}')->body);
@@ -357,20 +370,16 @@ final class BundleTest extends TestCase
         return $this->kernels[] = new TestKernel($config, $services, $debug);
     }
 
-    /**
-     * @param array<string, string> $headers
-     */
-    private function post(string $uri, string $body, ?string $key = null, ?TestKernel $kernel = null, array $headers = []): Response
+    /** @param array<string, string> $headers */
+    private function post(string $uri, string $body, string|null $key = null, TestKernel|null $kernel = null, array $headers = []): Response
     {
         return $this->request('POST', $uri, $body, $key, $kernel, $headers + ['CONTENT_TYPE' => 'application/json']);
     }
 
-    /**
-     * @param array<string, string> $headers
-     */
-    private function request(string $method, string $uri, ?string $body = null, ?string $key = null, ?TestKernel $kernel = null, array $headers = []): Response
+    /** @param array<string, string> $headers */
+    private function request(string $method, string $uri, string|null $body = null, string|null $key = null, TestKernel|null $kernel = null, array $headers = []): Response
     {
-        if (null !== $key) {
+        if ($key !== null) {
             $headers['HTTP_X_API_KEY'] = $key;
         }
 
@@ -378,10 +387,26 @@ final class BundleTest extends TestCase
     }
 
     /**
-     * @return array<array-key, mixed>
+     * @param class-string<T> $id
+     *
+     * @return T
+     *
+     * @template T of object
      */
+    private function service(TestKernel $kernel, string $id): object
+    {
+        $container = $kernel->getContainer()->get('test.service_container');
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        $service = $container->get($id);
+        self::assertInstanceOf($id, $service);
+
+        return $service;
+    }
+
+    /** @return array<array-key, mixed> */
     private function decode(Response $response): array
     {
-        return json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        return json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
     }
 }

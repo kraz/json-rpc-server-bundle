@@ -14,7 +14,7 @@ final class AuditMiddleware implements MiddlewareInterface
 
     public function process(Invocation $invocation, callable $next): mixed
     {
-        $this->calls[] = ($invocation->context->identity?->getIdentifier() ?? 'anonymous').' '.$invocation->method->name;
+        $this->calls[] = ($invocation->context->identity?->getIdentifier() ?? 'anonymous') . ' ' . $invocation->method->name;
 
         return $next($invocation);
     }

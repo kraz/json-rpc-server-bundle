@@ -8,6 +8,8 @@ use Kraz\JsonRpcServer\Auth\PermissionsAwareIdentityInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
+use function array_values;
+
 /**
  * The user the firewall has authenticated, as the caller of a JSON-RPC method.
  *
@@ -27,6 +29,7 @@ final readonly class SecurityIdentity implements PermissionsAwareIdentityInterfa
         return $this->user->getUserIdentifier();
     }
 
+    /** @inheritDoc */
     public function getPermissions(): array
     {
         return array_values($this->token->getRoleNames());

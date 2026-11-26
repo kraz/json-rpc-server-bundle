@@ -13,6 +13,12 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
+use function array_replace_recursive;
+use function dirname;
+use function hash;
+use function serialize;
+use function sys_get_temp_dir;
+
 /**
  * A minimal application: three JSON-RPC servers behind a firewall which
  * authenticates static API keys.
@@ -33,6 +39,7 @@ final class TestKernel extends Kernel
         parent::__construct('test', $debug);
     }
 
+    /** @inheritDoc */
     public function registerBundles(): iterable
     {
         yield new FrameworkBundle();
@@ -42,22 +49,22 @@ final class TestKernel extends Kernel
 
     public function getProjectDir(): string
     {
-        return \dirname(__DIR__, 2);
+        return dirname(__DIR__, 2);
     }
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/kraz_json_rpc_server_bundle/'.$this->getVariant().'/cache';
+        return sys_get_temp_dir() . '/kraz_json_rpc_server_bundle/' . $this->getVariant() . '/cache';
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir().'/kraz_json_rpc_server_bundle/'.$this->getVariant().'/log';
+        return sys_get_temp_dir() . '/kraz_json_rpc_server_bundle/' . $this->getVariant() . '/log';
     }
 
     protected function getContainerClass(): string
     {
-        return 'KrazJsonRpcServerBundleTest'.$this->getVariant().'Container';
+        return 'KrazJsonRpcServerBundleTest' . $this->getVariant() . 'Container';
     }
 
     private function getVariant(): string

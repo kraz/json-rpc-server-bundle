@@ -4,3 +4,4 @@
 /.phpstan.cache/
 /phpunit.xml
 /phpstan.neon
+/phpcs.xml

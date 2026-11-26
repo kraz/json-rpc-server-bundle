@@ -23,7 +23,9 @@
         "symfony/routing": "^8.0"
     },
     "require-dev": {
+        "doctrine/coding-standard": "^14.0",
         "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
         "symfony/cache": "^8.0",
         "symfony/filesystem": "^8.0",
@@ -53,11 +55,16 @@
         }
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
     },
     "minimum-stability": "stable",
     "scripts": {
         "test": "phpunit",
-        "stan": "phpstan analyse"
+        "stan": "phpstan analyse",
+        "cs": "phpcs",
+        "cs-fix": "phpcbf"
     }
 }

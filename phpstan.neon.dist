@@ -1,6 +1,10 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+
 parameters:
-    level: 6
+    level: 8
     tmpDir: .phpstan.cache
+    reportUnmatchedIgnoredErrors: true
     treatPhpDocTypesAsCertain: false
     paths:
         - src
