@@ -1,0 +1,63 @@
+{
+    "name": "kraz/json-rpc-server-bundle",
+    "description": "Symfony bundle for kraz/json-rpc-server: JSON-RPC 2.0 endpoints with Security, RateLimiter, Serializer and Validator integration",
+    "type": "symfony-bundle",
+    "keywords": ["json-rpc", "json-rpc-server", "rpc", "smd", "symfony", "bundle"],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Krasen Borisov",
+            "email": "krasen.borisov@gmail.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.4",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "kraz/json-rpc-server": "^1.0",
+        "symfony/config": "^8.0",
+        "symfony/console": "^8.0",
+        "symfony/dependency-injection": "^8.0",
+        "symfony/http-foundation": "^8.0",
+        "symfony/http-kernel": "^8.0",
+        "symfony/routing": "^8.0"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
+        "symfony/cache": "^8.0",
+        "symfony/filesystem": "^8.0",
+        "symfony/framework-bundle": "^8.0",
+        "symfony/property-access": "^8.0",
+        "symfony/property-info": "^8.0",
+        "symfony/rate-limiter": "^8.0",
+        "symfony/security-bundle": "^8.0",
+        "symfony/serializer": "^8.0",
+        "symfony/validator": "^8.0"
+    },
+    "suggest": {
+        "symfony/monolog-bundle": "To log the calls in the \"json_rpc\" channel",
+        "symfony/rate-limiter": "To limit the number of calls a client may make",
+        "symfony/security-bundle": "To authenticate the callers (JWT, API keys, ...) and to authorize the calls",
+        "symfony/serializer": "To return objects from the methods, and to map JSON objects onto parameters",
+        "symfony/validator": "To validate the parameters which are objects"
+    },
+    "autoload": {
+        "psr-4": {
+            "Kraz\\JsonRpcServerBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kraz\\JsonRpcServerBundle\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "scripts": {
+        "test": "phpunit",
+        "stan": "phpstan analyse"
+    }
+}
